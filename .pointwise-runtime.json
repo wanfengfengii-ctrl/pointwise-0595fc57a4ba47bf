@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kind": "api",
+  "setup": [["python3", "-B", "-m", "printing.bootstrap", "workshop.sqlite"]],
+  "start": ["sh", "-c", "[ \"$1\" = 127.0.0.1 ] && exec python3 -B -m printing.http workshop.sqlite --port \"$2\"", "pointwise", "${POINTWISE_HOST}", "${POINTWISE_PORT}"],
+  "readiness_path": "/runs/demo-run/current",
+  "verify": ["python3", "-B", "check_project.py"],
+  "demo": ["python3", "-B", "-m", "tests.test_workflow"]
+}

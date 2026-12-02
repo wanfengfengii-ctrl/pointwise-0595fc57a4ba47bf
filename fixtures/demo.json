@@ -1,0 +1,7 @@
+{
+  "run": {"run_id": "demo-run", "rows": 1, "cols": 2},
+  "stencils": [
+    {"stencil_id": "demo-point", "rows": 1, "cols": 2, "mask": [[0, 0]], "palette": ["red", "blue"]},
+    {"stencil_id": "demo-strip", "rows": 1, "cols": 2, "mask": [[0, 0], [0, 1]], "palette": ["red", "blue"]}
+  ]
+}

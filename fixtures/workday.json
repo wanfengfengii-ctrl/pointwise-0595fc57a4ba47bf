@@ -1,0 +1,22 @@
+[
+  {"name":"blank", "method":"GET", "path":"/runs/demo-run/current", "status":200},
+  {"name":"point", "method":"POST", "path":"/stencils", "body":{"rows":1,"cols":2,"mask":[[0,0]],"palette":["red"]}, "status":201},
+  {"name":"strip", "method":"POST", "path":"/stencils", "body":{"rows":1,"cols":2,"mask":[[0,0],[0,1]],"palette":["red"]}, "status":201},
+  {"name":"a", "method":"POST", "path":"/runs/demo-run/impressions", "body":{"stencil_id":"$point.stencil_id","ink":"red"}, "status":201},
+  {"name":"b", "method":"POST", "path":"/runs/demo-run/impressions", "body":{"stencil_id":"$strip.stencil_id","ink":"red"}, "status":201},
+  {"name":"p", "method":"POST", "path":"/runs/demo-run/proofs", "body":{}, "status":201},
+  {"name":"c", "method":"POST", "path":"/runs/demo-run/impressions", "body":{"stencil_id":"$point.stencil_id","ink":"red"}, "status":201},
+  {"name":"q", "method":"POST", "path":"/runs/demo-run/proofs", "body":{}, "status":201},
+  {"name":"first", "method":"POST", "path":"/lifts", "body":{"request_id":"day-first","proof_id":"$p.proof_id","cell":[0,0]}, "status":200},
+  {"name":"covered", "method":"GET", "path":"/runs/demo-run/current", "status":200},
+  {"name":"again", "method":"POST", "path":"/lifts", "body":{"request_id":"day-again","proof_id":"$p.proof_id","cell":[0,0]}, "status":200},
+  {"name":"cover_lift", "method":"POST", "path":"/lifts", "body":{"request_id":"day-cover","proof_id":"$q.proof_id","cell":[0,0]}, "status":200},
+  {"name":"revealed", "method":"GET", "path":"/runs/demo-run/current", "status":200},
+  {"name":"final", "method":"POST", "path":"/runs/demo-run/proofs", "body":{}, "status":201},
+  {"name":"close", "method":"POST", "path":"/runs/demo-run/closeout", "body":{"proof_id":"$final.proof_id"}, "status":200},
+  {"name":"old_proof", "reopen":true, "method":"GET", "path":"/proofs/{p[proof_id]}", "status":200},
+  {"name":"old_lift", "method":"GET", "path":"/lifts/day-first", "status":200},
+  {"name":"old_close", "method":"GET", "path":"/closeouts/{close[closeout_id]}", "status":200},
+  {"name":"replay", "method":"POST", "path":"/lifts", "body":{"request_id":"day-first","proof_id":"$p.proof_id","cell":[0,0]}, "status":200},
+  {"name":"new_lift", "method":"POST", "path":"/lifts", "body":{"request_id":"day-closed","proof_id":"$final.proof_id","cell":[0,0]}, "status":409}
+]
