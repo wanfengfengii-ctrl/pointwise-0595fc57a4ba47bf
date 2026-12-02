@@ -75,4 +75,13 @@ def print_layer(connection: Connection, run_id: str, stencil_id: str, ink: str) 
             INSERT INTO impressions (impression_id, run_id, stencil_id, ink, cells, sequence)
             VALUES (?, ?, ?, ?, ?, ?)
         ''', (impression.impression_id, run_id, stencil_id, ink, json.dumps(cells), sequence))
+        if _is_paired_run(connection, run_id):
+            from transfers.units import add_units, next_layer
+            add_units(connection, run_id, cells, next_layer(connection, run_id), ink,
+                      impression.impression_id, units_per_cell=2)
         return impression.public()
+
+
+def _is_paired_run(connection, run_id: str) -> bool:
+    from transfers.pairs import pair_for_run
+    return pair_for_run(connection, run_id) is not None

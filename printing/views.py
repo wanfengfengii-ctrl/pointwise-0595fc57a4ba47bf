@@ -16,5 +16,9 @@ def load_composite(connection: Connection, run: PrintRun) -> CompositePrint:
 def current_print(connection: Connection, run_id: str) -> dict:
     with read_snapshot(connection):
         run = load_run(connection, run_id)
+        from transfers.pairs import pair_for_run
+        if pair_for_run(connection, run_id) is not None:
+            from transfers.views import build_view
+            return build_view(connection, run_id)
         composite = load_composite(connection, run)
         return {'run_id': run.run_id, 'colors': composite.color_rows()}

@@ -16,6 +16,10 @@ def close_run(connection: Connection, run_id: str, proof_id: str) -> dict:
             if previous.proof_id != proof_id:
                 raise BusinessError(409, 'run_closed', 'Run was closed with a different proof')
             return previous.public()
+        from transfers.pairs import pair_for_run
+        if pair_for_run(connection, run_id) is not None:
+            from closeout.paired import close_paired_run
+            return close_paired_run(connection, run_id, proof_id)
         composite = check_closeout_readiness(connection, run_id, proof_id)
         facts = reconcile_run_facts(connection, run_id)
         closeout = store_closeout(connection, new_id('closeout'), run_id, proof_id,

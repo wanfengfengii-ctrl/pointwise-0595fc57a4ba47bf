@@ -38,4 +38,7 @@ def load_proof(connection: Connection, proof_id: str) -> ProofSnapshot:
 
 def get_proof(connection: Connection, proof_id: str) -> dict:
     with read_snapshot(connection):
+        from proofs.paired import is_paired_proof, load_paired_proof
+        if is_paired_proof(connection, proof_id):
+            return load_paired_proof(connection, proof_id)
         return load_proof(connection, proof_id).public()

@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from closeout.freeze import close_run
 from closeout.readback import get_closeout
 from lifts.execute import lift_cell
+from lifts.paired import combined_lift
 from lifts.receipts import get_lift
 from printing.bootstrap import initialize_database
 from printing.impression import print_layer
@@ -18,10 +19,45 @@ from printing.views import current_print
 from proofs.history import get_proof
 from proofs.issue import issue_proof
 from stencils.edition import publish_stencil
+from transfers.execute import transfer_portion
+from transfers.pairs import register_pair
+from transfers.receipts import get_transfer
 
 
 _MAX_BODY = 1024 * 1024
 _LOG = logging.getLogger(__name__)
+
+
+def _read_lift(connection: sqlite3.Connection, request_id: str) -> dict:
+    from lifts.paired import load_paired_lift
+    paired = load_paired_lift(connection, request_id)
+    if paired is not None:
+        return paired.public()
+    return get_lift(connection, request_id)
+
+
+def _lift_dispatch(connection: sqlite3.Connection, body: dict) -> dict:
+    from lifts.paired import load_paired_lift
+    from lifts.receipts import load_receipt
+    from proofs.paired import is_paired_proof
+    if set(body.keys()) == {'request_id', 'selections'}:
+        if load_receipt(connection, body['request_id']) is not None:
+            raise BusinessError(409, 'request_conflict',
+                                'Request id already holds a single-proof lift receipt')
+        return combined_lift(connection, body['request_id'], body['selections'])
+    if set(body.keys()) == {'request_id', 'proof_id', 'cell'}:
+        if load_paired_lift(connection, body['request_id']) is not None:
+            raise BusinessError(409, 'request_conflict',
+                                'Request id already holds a paired lift receipt')
+        if is_paired_proof(connection, body['proof_id']):
+            if load_receipt(connection, body['request_id']) is not None:
+                raise BusinessError(409, 'request_conflict',
+                                    'Request id already holds a single-proof lift receipt')
+            selections = [{'proof_id': body['proof_id'], 'cell': body['cell']}]
+            return combined_lift(connection, body['request_id'], selections)
+        return lift_cell(connection, **body)
+    raise BusinessError(400, 'bad_request',
+                        'Expected either request_id/proof_id/cell or request_id/selections')
 
 
 def _reject_constant(token: str):
@@ -76,7 +112,9 @@ class TrialRequestHandler(BaseHTTPRequestHandler):
             case ['proofs', proof_id]:
                 return 200, get_proof(connection, proof_id)
             case ['lifts', request_id]:
-                return 200, get_lift(connection, request_id)
+                return 200, _read_lift(connection, request_id)
+            case ['transfers', request_id]:
+                return 200, get_transfer(connection, request_id)
             case ['closeouts', closeout_id]:
                 return 200, get_closeout(connection, closeout_id)
         raise BusinessError(404, 'route_not_found', 'Unknown API path')
@@ -92,13 +130,39 @@ class TrialRequestHandler(BaseHTTPRequestHandler):
             case ['runs', run_id, 'proofs']:
                 self._body()
                 return 201, issue_proof(connection, run_id)
+            case ['transfer-pairs']:
+                body = self._body('donor_run_id', 'receiver_run_id')
+                return 201, register_pair(connection, **body)
+            case ['transfers']:
+                body = self._body('request_id', 'pair_id', 'from_cell', 'to_cell')
+                return 200, transfer_portion(connection, **body)
             case ['lifts']:
-                body = self._body('request_id', 'proof_id', 'cell')
-                return 200, lift_cell(connection, **body)
+                return 200, _lift_dispatch(connection, self._body_any())
             case ['runs', run_id, 'closeout']:
                 body = self._body('proof_id')
                 return 200, close_run(connection, run_id, **body)
         raise BusinessError(404, 'route_not_found', 'Unknown API path')
+
+    def _body_any(self) -> dict:
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError as error:
+            raise BusinessError(400, 'bad_request', 'Invalid Content-Length') from error
+        if length > _MAX_BODY:
+            raise BusinessError(413, 'body_too_large', 'JSON body exceeds 1 MiB')
+        if length <= 0:
+            raise BusinessError(400, 'bad_request', 'A JSON object body is required')
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            raise BusinessError(400, 'bad_request', 'Incomplete body')
+        try:
+            body = json.loads(raw.decode('utf-8'), parse_constant=_reject_constant,
+                              object_pairs_hook=_unique_object)
+        except (ValueError, RecursionError) as error:
+            raise BusinessError(400, 'bad_request', 'Invalid JSON body') from error
+        if not isinstance(body, dict):
+            raise BusinessError(400, 'bad_request', 'Expected a JSON object')
+        return body
 
     def _dispatch(self, route) -> None:
         try:

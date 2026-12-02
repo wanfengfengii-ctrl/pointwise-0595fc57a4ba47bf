@@ -6,12 +6,17 @@ from sqlite3 import Connection
 
 from closeout.readback import ensure_closeout_schema
 from lifts.effects import ensure_effect_schema
+from lifts.paired import ensure_paired_lift_schema
 from lifts.receipts import ensure_receipt_schema
 from printing.impression import ensure_impression_schema
 from printing.run import create_run, ensure_run_schema
 from printing.storage import open_database, write_transaction
 from proofs.history import ensure_proof_schema
+from proofs.paired import ensure_paired_proof_schema
 from stencils.edition import ensure_stencil_schema, store_stencil
+from transfers.pairs import ensure_pair_schema
+from transfers.receipts import ensure_transfer_schema
+from transfers.units import ensure_unit_schema
 
 
 _DEMO_PATH = Path(__file__).resolve().parents[1] / 'fixtures' / 'demo.json'
@@ -25,6 +30,11 @@ def _ensure_schema(connection: Connection) -> None:
     ensure_effect_schema(connection)
     ensure_receipt_schema(connection)
     ensure_closeout_schema(connection)
+    ensure_pair_schema(connection)
+    ensure_unit_schema(connection)
+    ensure_transfer_schema(connection)
+    ensure_paired_proof_schema(connection)
+    ensure_paired_lift_schema(connection)
 
 
 def initialize_database(database: str | Path) -> None:
